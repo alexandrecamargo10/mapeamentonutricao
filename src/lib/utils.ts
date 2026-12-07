@@ -7,6 +7,168 @@ export function cn(...inputs: ClassValue[]) {
 
 export type FaixaAlerta = 'VENCIDO' | 'CRITICO' | 'ATENCAO' | 'REGULAR' | 'BAIXADO';
 
+export type LocalizacaoItem = 'PRATELEIRA' | 'CHECKOUT' | 'GELADEIRA' | 'SUPLEMENTOS';
+
+export const LOCALIZACOES_LIST: { value: LocalizacaoItem; label: string }[] = [
+  { value: 'PRATELEIRA', label: 'Prateleira' },
+  { value: 'CHECKOUT', label: 'Checkout' },
+  { value: 'GELADEIRA', label: 'Geladeira' },
+  { value: 'SUPLEMENTOS', label: 'Suplementos' },
+];
+
+export const VALID_LOCALIZACOES: LocalizacaoItem[] = [
+  'PRATELEIRA',
+  'CHECKOUT',
+  'GELADEIRA',
+  'SUPLEMENTOS',
+];
+
+export function getLocalizacaoLabel(localizacao?: string | null): string {
+  switch (localizacao) {
+    case 'CHECKOUT':
+      return 'Checkout';
+    case 'GELADEIRA':
+      return 'Geladeira';
+    case 'SUPLEMENTOS':
+      return 'Suplementos';
+    case 'PRATELEIRA':
+    default:
+      return 'Prateleira';
+  }
+}
+
+export function normalizeLocalizacao(localizacao?: string | null): LocalizacaoItem {
+  if (localizacao && VALID_LOCALIZACOES.includes(localizacao as LocalizacaoItem)) {
+    return localizacao as LocalizacaoItem;
+  }
+  return 'PRATELEIRA';
+}
+
+export type DateFilterPreset = 'TODOS' | 'SEMANA' | 'MES' | 'ANO' | 'PERSONALIZADO';
+
+export function parseDateInputSafe(dateStr: string): Date {
+  // Evita deslocamento de -1 dia em fuso America/Sao_Paulo ao interpretar "YYYY-MM-DD"
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) {
+    const [y, m, d] = dateStr.trim().split('-').map(Number);
+    return new Date(y, m - 1, d, 12, 0, 0);
+  }
+  return new Date(dateStr);
+}
+
+export function toDateInputValue(data: Date | string | null | undefined): string {
+  if (!data) return '';
+  const d = new Date(data);
+  if (isNaN(d.getTime())) return '';
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function getDateRangeForPreset(
+  preset: DateFilterPreset,
+  customStart?: string,
+  customEnd?: string
+): { startDate: string; endDate: string; label: string } {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+
+  if (preset === 'SEMANA') {
+    // Semana atual: Segunda a Domingo
+    const dayOfWeek = now.getDay(); // 0 = Dom, 1 = Seg, ..., 6 = Sab
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(y, m, d + diffToMonday);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    const s = toDateInputValue(monday);
+    const e = toDateInputValue(sunday);
+    return {
+      startDate: s,
+      endDate: e,
+      label: `Esta semana (${formatarDataBr(monday)} a ${formatarDataBr(sunday)})`,
+    };
+  }
+
+  if (preset === 'MES') {
+    const first = new Date(y, m, 1);
+    const last = new Date(y, m + 1, 0);
+    const s = toDateInputValue(first);
+    const e = toDateInputValue(last);
+    return {
+      startDate: s,
+      endDate: e,
+      label: `Este mês (${formatarDataBr(first)} a ${formatarDataBr(last)})`,
+    };
+  }
+
+  if (preset === 'ANO') {
+    const first = new Date(y, 0, 1);
+    const last = new Date(y, 11, 31);
+    const s = toDateInputValue(first);
+    const e = toDateInputValue(last);
+    return {
+      startDate: s,
+      endDate: e,
+      label: `Este ano (${y})`,
+    };
+  }
+
+  if (preset === 'PERSONALIZADO') {
+    const s = customStart || '';
+    const e = customEnd || '';
+    if (s && e) {
+      return {
+        startDate: s,
+        endDate: e,
+        label: `Período: ${formatarDataBr(parseDateInputSafe(s))} a ${formatarDataBr(parseDateInputSafe(e))}`,
+      };
+    }
+    if (s) {
+      return {
+        startDate: s,
+        endDate: '',
+        label: `A partir de ${formatarDataBr(parseDateInputSafe(s))}`,
+      };
+    }
+    if (e) {
+      return {
+        startDate: '',
+        endDate: e,
+        label: `Até ${formatarDataBr(parseDateInputSafe(e))}`,
+      };
+    }
+    return { startDate: '', endDate: '', label: 'Período personalizado' };
+  }
+
+  return { startDate: '', endDate: '', label: 'Todo o período' };
+}
+
+export function isDateWithinRange(
+  dataValidade: Date | string,
+  startDate?: string | null,
+  endDate?: string | null
+): boolean {
+  if (!startDate && !endDate) return true;
+  const dVal = new Date(dataValidade);
+  if (isNaN(dVal.getTime())) return false;
+  const valDay = new Date(dVal.getFullYear(), dVal.getMonth(), dVal.getDate()).getTime();
+
+  if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
+    const [sy, sm, sd] = startDate.split('-').map(Number);
+    const startMs = new Date(sy, sm - 1, sd).getTime();
+    if (valDay < startMs) return false;
+  }
+
+  if (endDate && /^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+    const [ey, em, ed] = endDate.split('-').map(Number);
+    const endMs = new Date(ey, em - 1, ed).getTime();
+    if (valDay > endMs) return false;
+  }
+
+  return true;
+}
+
 export function calcularDiasRestantes(dataValidade: Date | string): number {
   const dVal = new Date(dataValidade);
   const hoje = new Date();

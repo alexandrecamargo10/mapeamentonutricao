@@ -220,18 +220,17 @@ export default function LojasAdminPage() {
                     <td className="py-3 px-4 font-bold text-slate-800">{s.nome}</td>
                     <td className="py-3 px-4 text-center">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          s.ativo
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${s.ativo
                             ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                             : 'bg-slate-100 text-slate-600 border-slate-200'
-                        }`}
+                          }`}
                       >
                         {s.ativo ? 'Ativa' : 'Inativa'}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span className="font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-md">
-                        {s.itensMonitorados} lotes
+                        {s.itensMonitorados} itens
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">

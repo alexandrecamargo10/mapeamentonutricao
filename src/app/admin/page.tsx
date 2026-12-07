@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import { getCachedClientUser, fetchClientUser } from '@/lib/client-auth';
@@ -10,14 +10,10 @@ import {
   Package,
   AlertOctagon,
   AlertTriangle,
-  Clock,
-  CheckCircle2,
-  TrendingDown,
-  TrendingUp,
   ArrowRight,
-  ShieldAlert,
   BarChart2,
   PieChart as PieIcon,
+  Layers,
 } from 'lucide-react';
 import {
   BarChart,
@@ -27,11 +23,9 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
 } from 'recharts';
+
+type SkuFaixaFilter = 'TODOS' | 'VENCIDO' | 'CRITICO' | 'ATENCAO' | 'REGULAR';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -39,6 +33,10 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState<boolean>(() => !getCachedClientUser());
   const [data, setData] = useState<any>(null);
   const [pendingCount, setPendingCount] = useState(0);
+
+  // Filtros dos novos gráficos
+  const [showAllStores, setShowAllStores] = useState<boolean>(false);
+  const [skuFaixaFilter, setSkuFaixaFilter] = useState<SkuFaixaFilter>('TODOS');
 
   useEffect(() => {
     async function loadDashboard() {
@@ -76,6 +74,73 @@ export default function AdminDashboardPage() {
     loadDashboard();
   }, [router]);
 
+  // Dados para Gráfico: Produtos ativos por loja
+  const lojasAtivasChartData = useMemo(() => {
+    const list: { id: string; nome: string; ativos: number; unidades: number }[] =
+      data?.produtosAtivosPorLoja || [];
+    if (showAllStores) return list;
+    const onlyWithItems = list.filter((s) => s.ativos > 0);
+    return onlyWithItems.length > 0 ? onlyWithItems : list.slice(0, 15);
+  }, [data, showAllStores]);
+
+  // Dados para Gráfico: Item/SKU e sua quantidade cadastrada em todas as lojas (com filtro por faixa)
+  const skuQuantidadeChartData = useMemo(() => {
+    const records: any[] = data?.records || [];
+    const map = new Map<
+      string,
+      { sku: string; item: string; label: string; quantidade: number; lojas: Set<string> }
+    >();
+
+    for (const r of records) {
+      if (r.status !== 'EM_MONITORAMENTO') continue;
+      if (skuFaixaFilter !== 'TODOS' && r.faixaAlerta !== skuFaixaFilter) continue;
+
+      const existing = map.get(r.sku);
+      const qty = Number(r.quantidade) || 0;
+      if (existing) {
+        existing.quantidade += qty;
+        existing.lojas.add(r.storeId);
+      } else {
+        const shortName =
+          r.product.item.length > 26
+            ? `${r.product.item.slice(0, 26)}...`
+            : r.product.item;
+        map.set(r.sku, {
+          sku: r.sku,
+          item: r.product.item,
+          label: `${r.sku} - ${shortName}`,
+          quantidade: qty,
+          lojas: new Set([r.storeId]),
+        });
+      }
+    }
+
+    return Array.from(map.values())
+      .map((entry) => ({
+        sku: entry.sku,
+        item: entry.item,
+        label: entry.label,
+        quantidade: entry.quantidade,
+        lojasCount: entry.lojas.size,
+      }))
+      .sort((a, b) => b.quantidade - a.quantidade);
+  }, [data, skuFaixaFilter]);
+
+  const skuBarColor = useMemo(() => {
+    switch (skuFaixaFilter) {
+      case 'VENCIDO':
+        return '#ef4444';
+      case 'CRITICO':
+        return '#f97316';
+      case 'ATENCAO':
+        return '#f59e0b';
+      case 'REGULAR':
+        return '#10b981';
+      default:
+        return '#2563eb';
+    }
+  }, [skuFaixaFilter]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -92,15 +157,6 @@ export default function AdminDashboardPage() {
     totalRegular: 0,
     totalBaixados: 0,
   };
-
-  const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#6366f1', '#8b5cf6'];
-
-  const motivosBaixaData = [
-    { name: 'Vendido (Promoção)', value: data?.motivosBaixa?.VENDIDO || 0, color: '#10b981' },
-    { name: 'Descarte (Perda)', value: data?.motivosBaixa?.DESCARTADO || 0, color: '#ef4444' },
-    { name: 'Retirado (CD)', value: data?.motivosBaixa?.RETIRADO || 0, color: '#3b82f6' },
-    { name: 'Doado', value: data?.motivosBaixa?.DOADO || 0, color: '#a855f7' },
-  ].filter((d) => d.value > 0);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -141,7 +197,7 @@ export default function AdminDashboardPage() {
               Dashboard Corporativo de Validades
             </h1>
             <p className="text-sm text-slate-500 font-medium">
-              Rede Casas Pedro • 75 Lojas Monitoradas • Nutrição & Qualidade
+              Rede Casas Pedro • 75 Lojas Monitoradas • Nutrição &amp; Qualidade
             </p>
           </div>
 
@@ -150,7 +206,7 @@ export default function AdminDashboardPage() {
               onClick={() => router.push('/admin/relatorios')}
               className="py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 shadow-sm transition-colors"
             >
-              Relatórios Detalhados & Exportação
+              Relatórios Detalhados &amp; Exportação
             </button>
           </div>
         </div>
@@ -204,7 +260,185 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        {/* Charts Row */}
+        {/* NOVO GRÁFICO 1: Colunas - Produtos Ativos no Mapeamento por Loja */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <Store className="w-4 h-4 text-amber-600" />
+                <span>Produtos Ativos no Mapeamento por Loja</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Quantidade de registros ativos (em monitoramento) por unidade da rede
+              </p>
+            </div>
+
+            <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowAllStores(false)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                  !showAllStores
+                    ? 'bg-white text-amber-800 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Com itens ativos
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAllStores(true)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
+                  showAllStores
+                    ? 'bg-white text-amber-800 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Todas as lojas ({data?.produtosAtivosPorLoja?.length || 0})
+              </button>
+            </div>
+          </div>
+
+          {lojasAtivasChartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-xs text-slate-400">
+              Nenhuma loja com produtos ativos no mapeamento.
+            </div>
+          ) : (
+            <div className="overflow-x-auto pb-2">
+              <div
+                style={{
+                  minWidth: Math.max(620, lojasAtivasChartData.length * 46),
+                  height: 310,
+                }}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={lojasAtivasChartData}
+                    margin={{ top: 10, right: 16, left: -15, bottom: 55 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis
+                      dataKey="nome"
+                      tick={{ fontSize: 10 }}
+                      interval={0}
+                      angle={-40}
+                      textAnchor="end"
+                    />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip
+                      formatter={(val: any, name: any) => [
+                        val,
+                        name === 'ativos' ? 'Produtos Ativos (Registros)' : 'Total de Unidades',
+                      ]}
+                      labelFormatter={(label: any) => `Loja: ${label}`}
+                    />
+                    <Bar
+                      dataKey="ativos"
+                      fill="#d97706"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={42}
+                      name="ativos"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* NOVO GRÁFICO 2: Item/SKU e Quantidade Cadastrada em Todas as Lojas (com Filtro por Faixa) */}
+        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <Layers className="w-4 h-4 text-blue-600" />
+                <span>Quantidade Cadastrada por Item / SKU (Todas as Lojas)</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                Soma das quantidades em monitoramento de cada SKU em toda a rede ({skuQuantidadeChartData.length} SKU(s))
+              </p>
+            </div>
+
+            {/* Botões de filtragem por faixa */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'TODOS', label: 'Todos', activeClass: 'bg-slate-800 text-white border-slate-900' },
+                  { id: 'VENCIDO', label: '🚨 Vencido', activeClass: 'bg-red-500 text-white border-red-600' },
+                  { id: 'CRITICO', label: '🟠 Crítico', activeClass: 'bg-orange-500 text-white border-orange-600' },
+                  { id: 'ATENCAO', label: '🟡 Atenção', activeClass: 'bg-amber-500 text-white border-amber-600' },
+                  { id: 'REGULAR', label: '🟢 Em dia', activeClass: 'bg-emerald-600 text-white border-emerald-700' },
+                ] as const
+              ).map((btn) => (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => setSkuFaixaFilter(btn.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                    skuFaixaFilter === btn.id
+                      ? btn.activeClass
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {skuQuantidadeChartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-xs text-slate-400">
+              Nenhum item/SKU encontrado para a categoria selecionada.
+            </div>
+          ) : (
+            <div className="max-h-[420px] overflow-y-auto pr-2">
+              <div
+                style={{
+                  height: Math.max(260, Math.min(skuQuantidadeChartData.length, 25) * 38),
+                }}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    layout="vertical"
+                    data={skuQuantidadeChartData.slice(0, 25)}
+                    margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
+                    <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <YAxis
+                      dataKey="label"
+                      type="category"
+                      tick={{ fontSize: 10 }}
+                      width={210}
+                    />
+                    <Tooltip
+                      formatter={(val: any, _name: any, itemProps: any) => {
+                        const payload = itemProps?.payload;
+                        return [
+                          `${val} un. (${payload?.lojasCount || 1} loja(s))`,
+                          'Quantidade Total na Rede',
+                        ];
+                      }}
+                      labelFormatter={(_label: any, payloadList: any) => {
+                        const p = payloadList?.[0]?.payload;
+                        return p ? `SKU ${p.sku} — ${p.item}` : '';
+                      }}
+                    />
+                    <Bar
+                      dataKey="quantidade"
+                      fill={skuBarColor}
+                      radius={[0, 6, 6, 0]}
+                      maxBarSize={26}
+                      name="Quantidade"
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Charts Row Existente */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Chart 1: Ranking Lojas Críticas */}
           <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
@@ -227,7 +461,10 @@ export default function AdminDashboardPage() {
             ) : (
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data?.rankingLojas || []} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
+                  <BarChart
+                    data={data?.rankingLojas || []}
+                    margin={{ top: 10, right: 10, left: -20, bottom: 25 }}
+                  >
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis
                       dataKey="nome"
@@ -238,10 +475,25 @@ export default function AdminDashboardPage() {
                     />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip
-                      formatter={(val: any, name: any) => [val, name === 'criticos' ? 'Críticos' : 'Vencidos']}
+                      formatter={(val: any, name: any) => [
+                        val,
+                        name === 'criticos' ? 'Críticos' : 'Vencidos',
+                      ]}
                     />
-                    <Bar dataKey="criticos" stackId="a" fill="#f97316" radius={[0, 0, 0, 0]} name="Críticos" />
-                    <Bar dataKey="vencidos" stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} name="Vencidos" />
+                    <Bar
+                      dataKey="criticos"
+                      stackId="a"
+                      fill="#f97316"
+                      radius={[0, 0, 0, 0]}
+                      name="Críticos"
+                    />
+                    <Bar
+                      dataKey="vencidos"
+                      stackId="a"
+                      fill="#ef4444"
+                      radius={[4, 4, 0, 0]}
+                      name="Vencidos"
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -283,7 +535,12 @@ export default function AdminDashboardPage() {
                       width={90}
                     />
                     <Tooltip />
-                    <Bar dataKey="urgentes" fill="#f59e0b" radius={[0, 4, 4, 0]} name="Total Críticos/Vencidos" />
+                    <Bar
+                      dataKey="urgentes"
+                      fill="#f59e0b"
+                      radius={[0, 4, 4, 0]}
+                      name="Total Críticos/Vencidos"
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -302,7 +559,7 @@ export default function AdminDashboardPage() {
             </div>
             <div>
               <h4 className="font-bold text-slate-900 text-sm group-hover:text-amber-700">
-                Gestão de Usuários & Estagiários
+                Gestão de Usuários &amp; Estagiários
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
                 Aprovar novos cadastros, definir perfis Padrão/360 e vincular lojas.

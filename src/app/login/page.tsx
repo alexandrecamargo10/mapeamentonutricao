@@ -115,7 +115,7 @@ export default function LoginPage() {
           Casas Pedro
         </h2>
         <p className="mt-1 text-sm text-slate-600 font-medium">
-          Sistema Corporativo de Controle de Validades
+          Sistema de Controle de Validades
         </p>
       </div>
 
@@ -128,11 +128,10 @@ export default function LoginPage() {
                 setActiveTab('login');
                 setLoginError('');
               }}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${
-                activeTab === 'login'
-                  ? 'border-amber-600 text-amber-900'
-                  : 'border-transparent text-slate-400 hover:text-slate-700'
-              }`}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'login'
+                ? 'border-amber-600 text-amber-900'
+                : 'border-transparent text-slate-400 hover:text-slate-700'
+                }`}
             >
               Entrar
             </button>
@@ -142,11 +141,10 @@ export default function LoginPage() {
                 setRegError('');
                 setRegSuccess(false);
               }}
-              className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${
-                activeTab === 'register'
-                  ? 'border-amber-600 text-amber-900'
-                  : 'border-transparent text-slate-400 hover:text-slate-700'
-              }`}
+              className={`flex-1 pb-3 text-sm font-semibold transition-colors border-b-2 ${activeTab === 'register'
+                ? 'border-amber-600 text-amber-900'
+                : 'border-transparent text-slate-400 hover:text-slate-700'
+                }`}
             >
               Criar Conta
             </button>
@@ -327,7 +325,7 @@ export default function LoginPage() {
           <div className="mt-6 pt-6 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-500 leading-relaxed">
               Dúvidas ou urgência de liberação? Entre em contato com a equipe de{' '}
-              <strong className="text-slate-700">Nutrição Corporativa</strong>.
+              <strong className="text-slate-700">Nutrição</strong>.
             </p>
           </div>
         </div>

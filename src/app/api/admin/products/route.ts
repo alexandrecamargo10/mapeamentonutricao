@@ -160,3 +160,66 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Erro ao atualizar produto.' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: Request) {
+  const session = await getSession();
+  if (!session || !isAdminRole(session.role) || session.status !== 'APROVADO') {
+    return NextResponse.json({ error: 'Acesso restrito para administradores.' }, { status: 403 });
+  }
+
+  try {
+    const { searchParams } = new URL(request.url);
+    let sku = searchParams.get('sku')?.trim() || '';
+
+    if (!sku) {
+      try {
+        const body = await request.json();
+        sku = String(body.sku || '').trim();
+      } catch {
+        // body opcional se veio na query string
+      }
+    }
+
+    if (!sku) {
+      return NextResponse.json({ error: 'SKU é obrigatório para exclusão.' }, { status: 400 });
+    }
+
+    const existing = await prisma.product.findUnique({
+      where: { sku },
+      include: {
+        _count: {
+          select: { validityRecords: true },
+        },
+      },
+    });
+
+    if (!existing) {
+      return NextResponse.json({ error: `Produto com SKU ${sku} não encontrado.` }, { status: 404 });
+    }
+
+    await prisma.product.delete({
+      where: { sku },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        acao: 'EXCLUSAO_PRODUTO',
+        userId: session.userId,
+        detalhes: JSON.stringify({
+          sku: existing.sku,
+          item: existing.item,
+          categoria: existing.categoria,
+          registrosVinculadosRemovidos: existing._count.validityRecords,
+        }),
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Produto SKU ${existing.sku} (${existing.item}) excluído com sucesso!`,
+    });
+  } catch (error: any) {
+    console.error('Erro ao excluir produto:', error);
+    return NextResponse.json({ error: 'Erro interno ao excluir produto.' }, { status: 500 });
+  }
+}

@@ -117,8 +117,8 @@ async function runTests() {
   console.log(`   - Tentativa de invasão/leitura da loja ${lojaProibida}: BLOQUEADO (403 Forbidden)`);
   console.log('   ✅ Teste 3 aprovado!\n');
 
-  // Test 4: Cadastro de Validade na Loja
-  console.log(`[TEST 4] Cadastro de Validade na Loja ${lojaAlvo}:`);
+  // Test 4: Cadastro e Edição de Validade na Loja com Localização
+  console.log(`[TEST 4] Cadastro e Edição de Validade na Loja ${lojaAlvo}:`);
   const prodSample = await prisma.product.findFirst({ where: { sku: '24790' } });
   if (!prodSample) throw new Error('Produto 24790 não encontrado');
 
@@ -131,30 +131,60 @@ async function runTests() {
       sku: prodSample.sku,
       quantidade: 5,
       dataValidade: expiryDate,
+      localizacao: 'GELADEIRA',
       lote: 'LT-TESTE-99',
       status: 'EM_MONITORAMENTO',
       registradoPorId: newUser.id,
     },
     include: { product: true },
   });
-  console.log(`   - Item cadastrado: ${newRecord.product.item} (Qtd: ${newRecord.quantidade})`);
+
+  const editedRecord = await prisma.validityRecord.update({
+    where: { id: newRecord.id },
+    data: {
+      quantidade: 8,
+      localizacao: 'SUPLEMENTOS',
+    },
+  });
+  if (editedRecord.quantidade !== 8 || editedRecord.localizacao !== 'SUPLEMENTOS') {
+    throw new Error('Falha no Teste 4: Edição de quantidade ou localização não persistiu.');
+  }
+  console.log(`   - Item cadastrado e editado: ${newRecord.product.item} (Qtd: ${editedRecord.quantidade}, Setor: ${editedRecord.localizacao})`);
   console.log('   ✅ Teste 4 aprovado!\n');
 
-  // Test 5: Baixa do Produto (Vendido com Desconto)
-  console.log(`[TEST 5] Fluxo de Baixa de Validade:`);
+  // Test 5: Baixa do Produto (com Número e Data do Chamado)
+  console.log(`[TEST 5] Fluxo de Baixa de Validade com Chamado:`);
+  const dataChamadoTeste = new Date(2026, 11, 6, 12, 0, 0);
   const baixaUpdate = await prisma.validityRecord.update({
     where: { id: newRecord.id },
     data: {
       status: 'VENDIDO',
       motivoBaixa: 'Vendido com 30% de desconto no salão',
+      numeroChamado: 'CH-2026-9999',
+      dataChamado: dataChamadoTeste,
       dataBaixa: new Date(),
       baixadoPorId: newUser.id,
     },
   });
-  if (baixaUpdate.status !== 'VENDIDO') {
-    throw new Error('Falha no Teste 5: Status da baixa incorreto.');
+  if (baixaUpdate.status !== 'VENDIDO' || baixaUpdate.numeroChamado !== 'CH-2026-9999' || !baixaUpdate.dataChamado) {
+    throw new Error('Falha no Teste 5: Status ou dados do chamado incorretos.');
   }
+  console.log(`   - Status: ${baixaUpdate.status} | Chamado: ${baixaUpdate.numeroChamado}`);
   console.log('   ✅ Teste 5 aprovado!\n');
+
+  // Test 5B: Cadastro e Exclusão de SKU no Catálogo
+  console.log(`[TEST 5B] Cadastro e Exclusão de SKU no Catálogo:`);
+  const tempSku = `TMP-${Date.now()}`;
+  await prisma.product.create({
+    data: { sku: tempSku, item: 'PRODUTO TESTE EXCLUSAO', categoria: 'Geral', ativo: true },
+  });
+  await prisma.product.delete({ where: { sku: tempSku } });
+  const deletedSkuCheck = await prisma.product.findUnique({ where: { sku: tempSku } });
+  if (deletedSkuCheck) {
+    throw new Error('Falha no Teste 5B: SKU temporário não foi excluído.');
+  }
+  console.log(`   - SKU temporário ${tempSku} criado e excluído com sucesso!`);
+  console.log('   ✅ Teste 5B aprovado!\n');
 
   // Test 6: Estagiário 360 com Múltiplas Lojas e bloqueio de terceira loja
   console.log(`[TEST 6] Estagiário 360 com Escopo Restrito de Lojas:`);

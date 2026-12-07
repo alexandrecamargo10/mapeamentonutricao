@@ -35,6 +35,7 @@ interface NavbarProps {
   currentStoreId?: string;
   onStoreChange?: (storeId: string) => void;
   pendingUsersCount?: number;
+  printHref?: string;
 }
 
 function formatPhoneBr(value: string): string {
@@ -53,6 +54,7 @@ export default function Navbar({
   currentStoreId,
   onStoreChange,
   pendingUsersCount = 0,
+  printHref,
 }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -270,21 +272,19 @@ export default function Navbar({
                   <>
                     <Link
                       href="/admin"
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        pathname === '/admin'
-                          ? 'bg-amber-50 text-amber-900 font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${pathname === '/admin'
+                        ? 'bg-amber-50 text-amber-900 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       Dashboard
                     </Link>
                     <Link
                       href="/admin/usuarios"
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors relative flex items-center space-x-1.5 ${
-                        pathname.startsWith('/admin/usuarios')
-                          ? 'bg-amber-50 text-amber-900 font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors relative flex items-center space-x-1.5 ${pathname.startsWith('/admin/usuarios')
+                        ? 'bg-amber-50 text-amber-900 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       <span>Usuários</span>
                       {pendingUsersCount > 0 && (
@@ -295,31 +295,28 @@ export default function Navbar({
                     </Link>
                     <Link
                       href="/admin/lojas"
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        pathname.startsWith('/admin/lojas')
-                          ? 'bg-amber-50 text-amber-900 font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${pathname.startsWith('/admin/lojas')
+                        ? 'bg-amber-50 text-amber-900 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       Lojas
                     </Link>
                     <Link
                       href="/admin/produtos"
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        pathname.startsWith('/admin/produtos')
-                          ? 'bg-amber-50 text-amber-900 font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${pathname.startsWith('/admin/produtos')
+                        ? 'bg-amber-50 text-amber-900 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       Produtos
                     </Link>
                     <Link
                       href="/admin/relatorios"
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        pathname.startsWith('/admin/relatorios')
-                          ? 'bg-amber-50 text-amber-900 font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${pathname.startsWith('/admin/relatorios')
+                        ? 'bg-amber-50 text-amber-900 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       Relatórios
                     </Link>
@@ -335,22 +332,21 @@ export default function Navbar({
                   <>
                     <Link
                       href="/loja"
-                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                        pathname === '/loja'
-                          ? 'bg-amber-50 text-amber-900 font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      }`}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${pathname === '/loja'
+                        ? 'bg-amber-50 text-amber-900 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                        }`}
                     >
                       Minha Loja
                     </Link>
                     {currentStoreId && (
                       <Link
-                        href={`/loja/imprimir?storeId=${currentStoreId}`}
+                        href={printHref || `/loja/imprimir?storeId=${currentStoreId}`}
                         target="_blank"
                         className="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center space-x-1.5"
                       >
                         <Printer className="w-4 h-4 text-slate-500" />
-                        <span>Imprimir Lista</span>
+                        <span>Imprimir Lista / Salvar PDF</span>
                       </Link>
                     )}
                   </>
@@ -547,12 +543,12 @@ export default function Navbar({
                   </Link>
                   {currentStoreId && (
                     <Link
-                      href={`/loja/imprimir?storeId=${currentStoreId}`}
+                      href={printHref || `/loja/imprimir?storeId=${currentStoreId}`}
                       target="_blank"
                       onClick={() => setMobileMenuOpen(false)}
                       className="block px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100"
                     >
-                      Imprimir Checklist
+                      Imprimir Lista
                     </Link>
                   )}
                 </>

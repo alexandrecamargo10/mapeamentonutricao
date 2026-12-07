@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getSession, canAccessStore, buildStoreRLSFilter } from '@/lib/auth';
-import { calcularDiasRestantes, classificarFaixa } from '@/lib/utils';
+import {
+  calcularDiasRestantes,
+  classificarFaixa,
+  isDateWithinRange,
+  parseDateInputSafe,
+  VALID_LOCALIZACOES,
+  type LocalizacaoItem,
+} from '@/lib/utils';
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -14,10 +21,12 @@ export async function GET(request: Request) {
   const statusParam = searchParams.get('status') || 'EM_MONITORAMENTO';
   const faixaParam = searchParams.get('faixa') || 'TODOS';
   const search = searchParams.get('search')?.trim().toLowerCase() || '';
+  const startDate = searchParams.get('startDate')?.trim() || '';
+  const endDate = searchParams.get('endDate')?.trim() || '';
 
   // Determina a loja alvo respeitando o escopo do usuário
   let targetStoreId = storeIdParam;
-  if (!targetStoreId && session.role !== 'ADMIN') {
+  if (!targetStoreId && session.role !== 'ADMIN' && session.role !== 'SUPER_ADMIN') {
     targetStoreId = session.stores[0] || null;
   }
 
@@ -25,25 +34,15 @@ export async function GET(request: Request) {
   let rlsFilter: Record<string, any>;
   try {
     rlsFilter = buildStoreRLSFilter(session, targetStoreId);
-  } catch (err: any) {
+  } catch {
     return NextResponse.json(
       { error: 'Acesso negado: você não possui permissão para visualizar os dados desta loja.' },
       { status: 403 }
     );
   }
 
-  const whereClause: any = {
-    ...rlsFilter,
-  };
-
-  if (statusParam === 'EM_MONITORAMENTO') {
-    whereClause.status = 'EM_MONITORAMENTO';
-  } else if (statusParam === 'BAIXADO') {
-    whereClause.status = { not: 'EM_MONITORAMENTO' };
-  }
-
   const records = await prisma.validityRecord.findMany({
-    where: whereClause,
+    where: { ...rlsFilter },
     include: {
       product: true,
       store: { select: { id: true, nome: true } },
@@ -55,8 +54,8 @@ export async function GET(request: Request) {
     },
   });
 
-  // Calculate dynamic expiration days and alert categories
-  let enriched = records.map((rec) => {
+  // Enriquecimento com dias restantes e faixa
+  let baseRecords = records.map((rec) => {
     const diasRestantes = calcularDiasRestantes(rec.dataValidade);
     const faixaAlerta = classificarFaixa(diasRestantes, rec.status);
     return {
@@ -66,43 +65,59 @@ export async function GET(request: Request) {
     };
   });
 
-  // Filter by faixa if requested
-  if (faixaParam !== 'TODOS') {
-    enriched = enriched.filter((r) => r.faixaAlerta === faixaParam);
+  // Filtro de período (data de validade)
+  if (startDate || endDate) {
+    baseRecords = baseRecords.filter((r) => isDateWithinRange(r.dataValidade, startDate, endDate));
   }
 
-  // Filter by search query if requested
+  // Filtro de busca textual
   if (search) {
-    enriched = enriched.filter(
+    baseRecords = baseRecords.filter(
       (r) =>
         r.sku.toLowerCase().includes(search) ||
         r.product.item.toLowerCase().includes(search) ||
         r.product.categoria.toLowerCase().includes(search) ||
-        (r.lote && r.lote.toLowerCase().includes(search))
+        (r.lote && r.lote.toLowerCase().includes(search)) ||
+        (r.localizacao && r.localizacao.toLowerCase().includes(search)) ||
+        (r.numeroChamado && r.numeroChamado.toLowerCase().includes(search))
     );
   }
 
-  // Sort: VENCIDO first, then CRITICO, then ATENCAO, then REGULAR
-  enriched.sort((a, b) => {
+  // Contadores globais da visão (antes dos filtros de status/faixa) para que os botões sempre exibam os totais corretos
+  const counts = {
+    total: baseRecords.length,
+    ativos: baseRecords.filter((r) => r.status === 'EM_MONITORAMENTO').length,
+    vencidos: baseRecords.filter((r) => r.faixaAlerta === 'VENCIDO').length,
+    criticos: baseRecords.filter((r) => r.faixaAlerta === 'CRITICO').length,
+    atencao: baseRecords.filter((r) => r.faixaAlerta === 'ATENCAO').length,
+    regular: baseRecords.filter((r) => r.faixaAlerta === 'REGULAR').length,
+    baixados: baseRecords.filter((r) => r.faixaAlerta === 'BAIXADO').length,
+  };
+
+  // Aplica filtro de Status do Item
+  let filtered = baseRecords;
+  if (statusParam === 'EM_MONITORAMENTO') {
+    filtered = filtered.filter((r) => r.status === 'EM_MONITORAMENTO');
+  } else if (statusParam === 'BAIXADO') {
+    filtered = filtered.filter((r) => r.status !== 'EM_MONITORAMENTO');
+  }
+
+  // Aplica filtro de Faixa de Alerta
+  if (faixaParam !== 'TODOS') {
+    filtered = filtered.filter((r) => r.faixaAlerta === faixaParam);
+  }
+
+  // Ordenação: EM_MONITORAMENTO primeiro por diasRestantes crescente, depois baixados
+  filtered.sort((a, b) => {
     if (a.status === 'EM_MONITORAMENTO' && b.status !== 'EM_MONITORAMENTO') return -1;
     if (a.status !== 'EM_MONITORAMENTO' && b.status === 'EM_MONITORAMENTO') return 1;
     return a.diasRestantes - b.diasRestantes;
   });
 
-  // Summary counts
-  const counts = {
-    total: enriched.length,
-    vencidos: enriched.filter((r) => r.faixaAlerta === 'VENCIDO').length,
-    criticos: enriched.filter((r) => r.faixaAlerta === 'CRITICO').length,
-    atencao: enriched.filter((r) => r.faixaAlerta === 'ATENCAO').length,
-    regular: enriched.filter((r) => r.faixaAlerta === 'REGULAR').length,
-    baixados: enriched.filter((r) => r.faixaAlerta === 'BAIXADO').length,
-  };
-
   return NextResponse.json({
     storeId: targetStoreId,
     counts,
-    records: enriched,
+    records: filtered,
   });
 }
 
@@ -114,7 +129,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { storeId, sku, quantidade, dataValidade, lote, observacoes } = body;
+    const { storeId, sku, quantidade, dataValidade, localizacao, lote, observacoes } = body;
 
     if (!storeId || !sku || quantidade === undefined || !dataValidade) {
       return NextResponse.json(
@@ -141,6 +156,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const cleanLocalizacao = String(localizacao || 'PRATELEIRA').trim().toUpperCase();
+    if (!VALID_LOCALIZACOES.includes(cleanLocalizacao as LocalizacaoItem)) {
+      return NextResponse.json(
+        { error: 'Localização inválida. Escolha entre: Prateleira, Checkout, Geladeira ou Suplementos.' },
+        { status: 400 }
+      );
+    }
+
     // Check product existence
     const product = await prisma.product.findUnique({
       where: { sku: String(sku).trim() },
@@ -152,7 +175,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const parsedDate = new Date(dataValidade);
+    const parsedDate = parseDateInputSafe(String(dataValidade));
     if (isNaN(parsedDate.getTime())) {
       return NextResponse.json(
         { error: 'Data de validade inválida.' },
@@ -166,6 +189,7 @@ export async function POST(request: Request) {
         sku: product.sku,
         quantidade: parsedQty,
         dataValidade: parsedDate,
+        localizacao: cleanLocalizacao,
         lote: lote ? String(lote).trim().slice(0, 80) : null,
         observacoes: observacoes ? String(observacoes).trim().slice(0, 255) : null,
         status: 'EM_MONITORAMENTO',
@@ -188,6 +212,7 @@ export async function POST(request: Request) {
           sku: record.sku,
           item: record.product.item,
           quantidade: record.quantidade,
+          localizacao: record.localizacao,
           dataValidade: record.dataValidade,
         }),
       },

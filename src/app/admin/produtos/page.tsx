@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
-import { Plus, Search, Upload, Edit2, FileSpreadsheet, FileText } from 'lucide-react';
+import { Plus, Search, Upload, Edit2, Trash2, FileSpreadsheet, FileText } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { getCachedClientUser, fetchClientUser } from '@/lib/client-auth';
 import { exportToExcelFile, exportToPdfReport } from '@/lib/export-utils';
@@ -167,6 +167,30 @@ export default function ProdutosAdminPage() {
       setModalError('Erro de conexão ao salvar produto.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteProduct = async (p: any) => {
+    if (
+      !confirm(
+        `ATENÇÃO: Deseja realmente excluir o cadastro do SKU ${p.sku} (${p.item})?\n\nRegistros de validade vinculados a este SKU nas lojas também serão removidos.`
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/admin/products?sku=${encodeURIComponent(p.sku)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Erro ao excluir SKU.');
+        return;
+      }
+      loadData();
+    } catch {
+      alert('Erro de conexão ao tentar excluir o SKU.');
     }
   };
 
@@ -336,7 +360,7 @@ export default function ProdutosAdminPage() {
                   <th className="py-3 px-4 w-28">SKU</th>
                   <th className="py-3 px-4">Descrição do Produto</th>
                   <th className="py-3 px-4 w-48">Categoria</th>
-                  <th className="py-3 px-4 text-right w-20">Ações</th>
+                  <th className="py-3 px-4 text-right w-28">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -350,12 +374,22 @@ export default function ProdutosAdminPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => openEditModal(p)}
-                        className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center space-x-1">
+                        <button
+                          onClick={() => openEditModal(p)}
+                          title="Editar produto"
+                          className="p-1.5 hover:bg-slate-100 text-slate-600 rounded-lg transition-colors"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(p)}
+                          title="Excluir SKU do catálogo"
+                          className="p-1.5 hover:bg-rose-50 text-rose-600 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
