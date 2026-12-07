@@ -210,7 +210,7 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Dashboard Corporativo de Validades
+              Dashboard de Validades
             </h1>
             <p className="text-sm text-slate-500 font-medium">
               Rede Casas Pedro • 75 Lojas Monitoradas • Nutrição &amp; Qualidade
@@ -293,22 +293,20 @@ export default function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowAllStores(false)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  !showAllStores
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${!showAllStores
                     ? 'bg-white text-amber-800 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800'
-                }`}
+                  }`}
               >
                 Com itens ativos
               </button>
               <button
                 type="button"
                 onClick={() => setShowAllStores(true)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                  showAllStores
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${showAllStores
                     ? 'bg-white text-amber-800 shadow-sm'
                     : 'text-slate-500 hover:text-slate-800'
-                }`}
+                  }`}
               >
                 Todas as lojas ({data?.produtosAtivosPorLoja?.length || 0})
               </button>
@@ -392,11 +390,10 @@ export default function AdminDashboardPage() {
                     key={btn.id}
                     type="button"
                     onClick={() => setSkuFaixaFilter(btn.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                      skuFaixaFilter === btn.id
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${skuFaixaFilter === btn.id
                         ? btn.activeClass
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
+                      }`}
                   >
                     {btn.label}
                   </button>
@@ -422,11 +419,10 @@ export default function AdminDashboardPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => setSkuTopPreset(opt.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
-                      skuTopPreset === opt.id
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${skuTopPreset === opt.id
                         ? 'bg-blue-600 text-white border-blue-700 shadow-sm'
                         : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
+                      }`}
                   >
                     {opt.label}
                   </button>
