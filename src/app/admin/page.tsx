@@ -37,6 +37,8 @@ export default function AdminDashboardPage() {
   // Filtros dos novos gráficos
   const [showAllStores, setShowAllStores] = useState<boolean>(false);
   const [skuFaixaFilter, setSkuFaixaFilter] = useState<SkuFaixaFilter>('TODOS');
+  const [skuTopPreset, setSkuTopPreset] = useState<'5' | '10' | '15' | 'PERSONALIZADO'>('10');
+  const [skuCustomTop, setSkuCustomTop] = useState<string>('20');
 
   useEffect(() => {
     async function loadDashboard() {
@@ -125,6 +127,20 @@ export default function AdminDashboardPage() {
       }))
       .sort((a, b) => b.quantidade - a.quantidade);
   }, [data, skuFaixaFilter]);
+
+  const skuEffectiveTop = useMemo(() => {
+    if (skuTopPreset === 'PERSONALIZADO') {
+      const parsed = parseInt(skuCustomTop, 10);
+      if (isNaN(parsed) || parsed < 1) return 1;
+      return Math.min(parsed, 500);
+    }
+    return parseInt(skuTopPreset, 10);
+  }, [skuTopPreset, skuCustomTop]);
+
+  const skuVisibleChartData = useMemo(
+    () => skuQuantidadeChartData.slice(0, skuEffectiveTop),
+    [skuQuantidadeChartData, skuEffectiveTop]
+  );
 
   const skuBarColor = useMemo(() => {
     switch (skuFaixaFilter) {
@@ -346,61 +362,109 @@ export default function AdminDashboardPage() {
           )}
         </div>
 
-        {/* NOVO GRÁFICO 2: Item/SKU e Quantidade Cadastrada em Todas as Lojas (com Filtro por Faixa) */}
+        {/* NOVO GRÁFICO 2: Item/SKU e Quantidade Cadastrada em Todas as Lojas (com Filtro por Faixa e TOP Quantidade) */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
-              <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
-                <Layers className="w-4 h-4 text-blue-600" />
-                <span>Quantidade Cadastrada por Item / SKU (Todas as Lojas)</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Soma das quantidades em monitoramento de cada SKU em toda a rede ({skuQuantidadeChartData.length} SKU(s))
-              </p>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+                  <Layers className="w-4 h-4 text-blue-600" />
+                  <span>Quantidade Cadastrada por Item / SKU (Todas as Lojas)</span>
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Exibindo <strong>TOP {skuVisibleChartData.length}</strong> de{' '}
+                  <strong>{skuQuantidadeChartData.length}</strong> SKU(s) em monitoramento (ordenados pela maior quantidade)
+                </p>
+              </div>
+
+              {/* Botões de filtragem por faixa */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'TODOS', label: 'Todos', activeClass: 'bg-slate-800 text-white border-slate-900' },
+                    { id: 'VENCIDO', label: '🚨 Vencido', activeClass: 'bg-red-500 text-white border-red-600' },
+                    { id: 'CRITICO', label: '🟠 Crítico', activeClass: 'bg-orange-500 text-white border-orange-600' },
+                    { id: 'ATENCAO', label: '🟡 Atenção', activeClass: 'bg-amber-500 text-white border-amber-600' },
+                    { id: 'REGULAR', label: '🟢 Em dia', activeClass: 'bg-emerald-600 text-white border-emerald-700' },
+                  ] as const
+                ).map((btn) => (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => setSkuFaixaFilter(btn.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                      skuFaixaFilter === btn.id
+                        ? btn.activeClass
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Botões de filtragem por faixa */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'TODOS', label: 'Todos', activeClass: 'bg-slate-800 text-white border-slate-900' },
-                  { id: 'VENCIDO', label: '🚨 Vencido', activeClass: 'bg-red-500 text-white border-red-600' },
-                  { id: 'CRITICO', label: '🟠 Crítico', activeClass: 'bg-orange-500 text-white border-orange-600' },
-                  { id: 'ATENCAO', label: '🟡 Atenção', activeClass: 'bg-amber-500 text-white border-amber-600' },
-                  { id: 'REGULAR', label: '🟢 Em dia', activeClass: 'bg-emerald-600 text-white border-emerald-700' },
-                ] as const
-              ).map((btn) => (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => setSkuFaixaFilter(btn.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                    skuFaixaFilter === btn.id
-                      ? btn.activeClass
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {btn.label}
-                </button>
-              ))}
+            {/* Filtro TOP quantidade exibida (TOP 5, TOP 10, TOP 15, TOP personalizado) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
+                  Exibir:
+                </span>
+                {(
+                  [
+                    { id: '5', label: 'TOP 5' },
+                    { id: '10', label: 'TOP 10' },
+                    { id: '15', label: 'TOP 15' },
+                    { id: 'PERSONALIZADO', label: 'TOP personalizado' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSkuTopPreset(opt.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
+                      skuTopPreset === opt.id
+                        ? 'bg-blue-600 text-white border-blue-700 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+
+                {skuTopPreset === 'PERSONALIZADO' && (
+                  <div className="flex items-center space-x-1.5 ml-1">
+                    <input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={skuCustomTop}
+                      onChange={(e) => setSkuCustomTop(e.target.value)}
+                      placeholder="Qtd."
+                      className="w-20 px-2.5 py-1 text-xs font-bold text-center bg-white border border-blue-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900"
+                    />
+                    <span className="text-xs text-slate-500 font-medium">itens</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          {skuQuantidadeChartData.length === 0 ? (
+          {skuVisibleChartData.length === 0 ? (
             <div className="h-64 flex items-center justify-center text-xs text-slate-400">
               Nenhum item/SKU encontrado para a categoria selecionada.
             </div>
           ) : (
-            <div className="max-h-[420px] overflow-y-auto pr-2">
+            <div className="max-h-[460px] overflow-y-auto pr-2">
               <div
                 style={{
-                  height: Math.max(260, Math.min(skuQuantidadeChartData.length, 25) * 38),
+                  height: Math.max(220, skuVisibleChartData.length * 40),
                 }}
               >
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     layout="vertical"
-                    data={skuQuantidadeChartData.slice(0, 25)}
+                    data={skuVisibleChartData}
                     margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
