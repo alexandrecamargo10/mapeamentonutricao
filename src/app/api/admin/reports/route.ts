@@ -24,6 +24,8 @@ export async function GET(request: Request) {
       include: {
         product: true,
         store: { select: { id: true, nome: true } },
+        registradoPor: { select: { id: true, nome: true } },
+        baixadoPor: { select: { id: true, nome: true } },
       },
     }),
     prisma.store.findMany({
